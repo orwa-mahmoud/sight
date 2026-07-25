@@ -4,10 +4,10 @@
 
 Please **do not** open a public issue for security problems.
 
-- Preferred: open a private report via **GitHub → Security → Report a
-  vulnerability** (Private Vulnerability Reporting) on this repository.
-- Or email **135466858+orwa-mahmoud@users.noreply.github.com** with `[sight security]` in the
-  subject.
+Instead, report privately via GitHub's
+[**Report a vulnerability**](https://github.com/orwa-mahmoud/sight/security/advisories/new)
+flow (Security → Advisories). If that is unavailable, you can open a regular
+issue asking the maintainer to contact you, without disclosing details.
 
 Include what you found, how to reproduce it, and the impact. I aim to acknowledge
 within 72 hours and to agree on a disclosure timeline once the issue is
