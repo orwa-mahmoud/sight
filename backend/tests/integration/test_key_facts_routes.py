@@ -8,7 +8,7 @@ from uuid import UUID
 import pytest
 from httpx import AsyncClient
 
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.contacts.entities import Contact
 from src.domain.key_facts.entities import KeyFact
 from src.infrastructure.persistence.postgres.database import async_session_factory
@@ -18,7 +18,7 @@ from tests.conftest import register_and_token
 async def _seed_key_facts(tenant_id: UUID) -> tuple[UUID, UUID]:
     """Insert a few key facts for two contacts. Returns their IDs."""
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
 
         c1 = Contact.create(tenant_id=tenant_id, phone="+971501234567")
         await uow.contacts.save(c1)

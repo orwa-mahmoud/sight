@@ -13,10 +13,12 @@ from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, Header, Request, Response
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.ai.gateway import chat_with_agent
 from src.ai.types import ChatInput
 from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.conversations.value_objects import ConversationChannel
 from src.domain.tenant_config.entities import TenantConfig
 from src.domain.tenants.value_objects import TenantStatus
@@ -152,6 +154,7 @@ async def _validate_telegram_request(
 async def _process_telegram_text(
     tid: UUID,
     uow: UnitOfWork,
+    session: AsyncSession,
     config: TenantConfig,
     parsed: tuple[str, str, str | None, str, str],
     tenant_id_raw: str,
@@ -178,6 +181,7 @@ async def _process_telegram_text(
             provider_message_id=message_id,
         ),
         uow=uow,
+        session=session,
     )
     await uow.commit()
     if not result.duplicate and config.telegram_bot_token and chat_id:
@@ -229,7 +233,7 @@ async def _handle_telegram_post(tid: UUID, body: dict[str, Any], secret_header: 
         return 200
 
     async for session in get_session():
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         try:
             validated = await _validate_telegram_request(uow, tid, secret_header, tenant_id_raw)
             if isinstance(validated, int):
@@ -244,7 +248,7 @@ async def _handle_telegram_post(tid: UUID, body: dict[str, Any], secret_header: 
                 await _handle_telegram_nontext(tid, config, nontext_ids, tenant_id_raw)
                 return 200
 
-            await _process_telegram_text(tid, uow, config, parsed, tenant_id_raw)
+            await _process_telegram_text(tid, uow, session, config, parsed, tenant_id_raw)
         except Exception:
             # Ask Telegram to redeliver (503) rather than acking a lost reply. The
             # message was not marked processed, so the retry reprocesses it; an

@@ -100,7 +100,7 @@ async def test_whatsapp_processing_failure_returns_503_and_does_not_mark_seen() 
 
     with (
         patch("src.drivers.api.webhooks.whatsapp.get_session", fake_get_session),
-        patch("src.drivers.api.webhooks.whatsapp.UnitOfWork", return_value=mock_uow),
+        patch("src.drivers.api.webhooks.whatsapp.create_unit_of_work", return_value=mock_uow),
         patch(
             "src.drivers.api.webhooks.whatsapp._validate_whatsapp_request",
             new_callable=AsyncMock,

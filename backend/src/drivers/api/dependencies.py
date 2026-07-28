@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.application.shared.unit_of_work import UnitOfWork
 from src.bootstrap.container import get_jwt_service
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.shared.exceptions import AuthenticationError, AuthorizationError
 from src.domain.tenants.value_objects import TenantStatus
 from src.domain.users.entities import User
@@ -34,7 +35,7 @@ async def get_session() -> AsyncIterator[AsyncSession]:
 
 
 def get_uow(session: Annotated[AsyncSession, Depends(get_session)]) -> UnitOfWork:
-    return UnitOfWork(session)
+    return create_unit_of_work(session)
 
 
 def get_job_pool(request: Request) -> ArqRedis:
@@ -101,6 +102,10 @@ async def get_current_user(
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
 UnitOfWorkDep = Annotated[UnitOfWork, Depends(get_uow)]
+# The request's own session, for the rare route that hands it to an
+# infrastructure collaborator. FastAPI caches dependencies per request, so this
+# is the same session the UoW wraps — one transaction either way.
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
 def require_platform_admin(current_user: CurrentUser) -> User:

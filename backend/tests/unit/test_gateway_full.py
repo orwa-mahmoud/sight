@@ -9,7 +9,7 @@ import pytest
 
 from src.ai.gateway import _was_escalated, chat_with_agent
 from src.ai.types import AgentLoopResult, ChatInput, ToolCallResult
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.conversations.value_objects import ConversationChannel
 from src.domain.tenant_config.entities import TenantConfig
 from src.domain.tenant_config.value_objects import LLMProvider
@@ -30,7 +30,7 @@ async def test_gateway_full_flow_with_mocked_graph(client: None) -> None:
 
     # Seed tenant + config
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         tenant = Tenant.create(name="GW Test", slug=f"gw-{uuid4().hex[:8]}")
         await uow.tenants.save(tenant)
         await uow.flush()
@@ -54,7 +54,7 @@ async def test_gateway_full_flow_with_mocked_graph(client: None) -> None:
         mock_build.return_value = MagicMock()
 
         async with async_session_factory() as session:
-            uow = UnitOfWork(session)
+            uow = create_unit_of_work(session)
             result = await chat_with_agent(
                 ChatInput(
                     message="Hi there!",
@@ -64,6 +64,7 @@ async def test_gateway_full_flow_with_mocked_graph(client: None) -> None:
                     sender_name="Test User",
                 ),
                 uow=uow,
+                session=session,
             )
             await uow.commit()
 
@@ -74,7 +75,7 @@ async def test_gateway_full_flow_with_mocked_graph(client: None) -> None:
 
     # Verify messages were saved
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         conv = await uow.conversations.get_by_thread_id(result.thread_id)
         assert conv is not None
         messages = await uow.messages.list_for_conversation(conv.id, include_hidden=True)
@@ -82,7 +83,7 @@ async def test_gateway_full_flow_with_mocked_graph(client: None) -> None:
 
     # Verify token usage was recorded
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         stats = await uow.token_usages.aggregate_for_tenant(tenant.id)
         assert stats.total_calls >= 1
         assert stats.total_input_tokens >= 50
@@ -95,7 +96,7 @@ async def test_gateway_with_tool_calls(client: None) -> None:
     from src.domain.tenants.entities import Tenant
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         tenant = Tenant.create(name="GW Tool", slug=f"gwt-{uuid4().hex[:8]}")
         await uow.tenants.save(tenant)
         await uow.flush()
@@ -126,7 +127,7 @@ async def test_gateway_with_tool_calls(client: None) -> None:
         mock_build.return_value = MagicMock()
 
         async with async_session_factory() as session:
-            uow = UnitOfWork(session)
+            uow = create_unit_of_work(session)
             result = await chat_with_agent(
                 ChatInput(
                     message="What's your return policy?",
@@ -135,6 +136,7 @@ async def test_gateway_with_tool_calls(client: None) -> None:
                     sender_identifier="+971500000000",
                 ),
                 uow=uow,
+                session=session,
             )
             await uow.commit()
 
@@ -142,7 +144,7 @@ async def test_gateway_with_tool_calls(client: None) -> None:
 
     # Verify tool exchange messages saved (hidden)
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         conv = await uow.conversations.get_by_thread_id(result.thread_id)
         assert conv is not None
         all_msgs = await uow.messages.list_for_conversation(conv.id, include_hidden=True)
@@ -193,6 +195,7 @@ async def test_gateway_no_token_usage_when_zero_tokens() -> None:
                 sender_identifier="x@y.com",
             ),
             uow=uow,
+            session=MagicMock(),
         )
 
     # RecordTokenUsageUseCase should NOT have been instantiated
@@ -248,6 +251,7 @@ async def test_gateway_applies_temperature_and_bot_personality() -> None:
                 sender_identifier="x@y.com",
             ),
             uow=uow,
+            session=MagicMock(),
         )
 
     # Bug #5: temperature (and max_tokens) threaded into the graph build.

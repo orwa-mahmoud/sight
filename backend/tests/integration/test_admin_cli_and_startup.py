@@ -7,8 +7,8 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
-from src.application.shared.unit_of_work import UnitOfWork
 from src.bootstrap.startup import bootstrap_platform_admin
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.cli.__main__ import _set_admin
 from src.config.settings import get_settings
 from src.infrastructure.persistence.postgres.database import async_session_factory
@@ -31,7 +31,7 @@ async def _register(client: AsyncClient, email: str) -> None:
 
 async def _is_admin(email: str) -> bool:
     async with async_session_factory() as session:
-        user = await UnitOfWork(session).users.get_by_email(email)
+        user = await create_unit_of_work(session).users.get_by_email(email)
         assert user is not None
         return user.is_platform_admin
 

@@ -20,7 +20,7 @@ from uuid import uuid4
 import pytest
 from httpx import AsyncClient
 
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.infrastructure.persistence.postgres.database import async_session_factory
 from tests.conftest import register_and_token
 
@@ -36,7 +36,7 @@ async def test_conversation_repo_save_update_model_not_found(client: None) -> No
     from src.domain.tenants.entities import Tenant
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         tenant = Tenant.create(name="ConvTest", slug=f"ct-{uuid4().hex[:8]}")
         await uow.tenants.save(tenant)
         await uow.flush()
@@ -52,7 +52,7 @@ async def test_conversation_repo_save_update_model_not_found(client: None) -> No
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         loaded = await uow.conversations.get_by_id(conv.id)
         assert loaded is not None
 
@@ -66,7 +66,7 @@ async def test_key_fact_repo_save_update_model_not_found(client: None) -> None:
     from src.domain.tenants.entities import Tenant
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         tenant = Tenant.create(name="KFTest", slug=f"kf-{uuid4().hex[:8]}")
         await uow.tenants.save(tenant)
         await uow.flush()
@@ -85,7 +85,7 @@ async def test_key_fact_repo_save_update_model_not_found(client: None) -> None:
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         loaded = await uow.key_facts.get(tenant.id, contact.id, "name")
         assert loaded is not None
 
@@ -99,7 +99,7 @@ async def test_question_repo_save_update_model_not_found(client: None) -> None:
     from src.domain.tenants.entities import Tenant
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         tenant = Tenant.create(name="QTest", slug=f"qt-{uuid4().hex[:8]}")
         await uow.tenants.save(tenant)
         await uow.flush()
@@ -110,7 +110,7 @@ async def test_question_repo_save_update_model_not_found(client: None) -> None:
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         loaded = await uow.questions.get_by_id(q.id)
         assert loaded is not None
 
@@ -123,7 +123,7 @@ async def test_tenant_config_repo_save_update_model_not_found(client: None) -> N
     from src.domain.tenants.entities import Tenant
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         tenant = Tenant.create(name="TCTest", slug=f"tc-{uuid4().hex[:8]}")
         await uow.tenants.save(tenant)
         await uow.flush()
@@ -134,7 +134,7 @@ async def test_tenant_config_repo_save_update_model_not_found(client: None) -> N
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         loaded = await uow.tenant_configs.get_by_tenant_id(tenant.id)
         assert loaded is not None
 
@@ -146,14 +146,14 @@ async def test_tenant_repo_save_update_model_not_found(client: None) -> None:
     from src.domain.tenants.entities import Tenant
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         tenant = Tenant.create(name="TRTest", slug=f"tr-{uuid4().hex[:8]}")
         tenant._is_new = False
         await uow.tenants.save(tenant)
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         loaded = await uow.tenants.get_by_id(tenant.id)
         assert loaded is not None
 
@@ -165,14 +165,14 @@ async def test_user_repo_save_update_model_not_found(client: None) -> None:
     from src.domain.users.entities import User
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         user = User.create(email=f"{uuid4().hex[:8]}@test.com", hashed_password="hash")
         user._is_new = False
         await uow.users.save(user)
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         loaded = await uow.users.get_by_id(user.id)
         assert loaded is not None
 
@@ -239,7 +239,7 @@ async def test_change_password_user_not_found(client: None) -> None:
     from src.infrastructure.auth.bcrypt_hasher import BcryptPasswordHasher
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         uc = ChangePasswordUseCase(uow=uow, password_hasher=BcryptPasswordHasher())
         with pytest.raises(EntityNotFoundError, match="User not found"):
             await uc.execute(ChangePassword(user_id=uuid4(), old_password="old", new_password="newpassword"))
@@ -322,7 +322,7 @@ async def test_list_questions_empty(client: AsyncClient) -> None:
 async def test_unit_of_work_rollback(client: None) -> None:
     """unit_of_work.py line 57: rollback."""
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         from src.domain.tenants.entities import Tenant
 
         tenant = Tenant.create(name="Rollback", slug=f"rb-{uuid4().hex[:8]}")
@@ -330,7 +330,7 @@ async def test_unit_of_work_rollback(client: None) -> None:
         await uow.rollback()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         loaded = await uow.tenants.get_by_id(tenant.id)
         assert loaded is None
 

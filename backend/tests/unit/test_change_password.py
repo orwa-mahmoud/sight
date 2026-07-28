@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 
 from src.application.auth.use_cases.change_password import ChangePassword, ChangePasswordUseCase
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.shared.exceptions import AuthenticationError
 from src.domain.tenants.entities import Tenant
 from src.domain.users.entities import User
@@ -21,7 +21,7 @@ _HASHER = BcryptPasswordHasher(rounds=4)
 @pytest.mark.asyncio
 async def test_change_password_success(client=None):
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
 
         t = Tenant.create(name="CP", slug=f"cp-{uuid4().hex[:8]}")
         await uow.tenants.save(t)
@@ -30,12 +30,12 @@ async def test_change_password_success(client=None):
         await uow.users.save(user)
         await uow.commit()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         uc = ChangePasswordUseCase(uow=uow, password_hasher=_HASHER)
         await uc.execute(ChangePassword(user_id=user.id, old_password="oldpass123", new_password="newpass456"))
         await uow.commit()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         updated = await uow.users.get_by_id(user.id)
         assert updated is not None
         assert _HASHER.verify("newpass456", updated.hashed_password)
@@ -45,7 +45,7 @@ async def test_change_password_success(client=None):
 @pytest.mark.asyncio
 async def test_change_password_wrong_old(client=None):
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
 
         t = Tenant.create(name="CPW", slug=f"cpw-{uuid4().hex[:8]}")
         await uow.tenants.save(t)
@@ -54,7 +54,7 @@ async def test_change_password_wrong_old(client=None):
         await uow.users.save(user)
         await uow.commit()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         uc = ChangePasswordUseCase(uow=uow, password_hasher=_HASHER)
         with pytest.raises(AuthenticationError):
             await uc.execute(ChangePassword(user_id=user.id, old_password="wrong", new_password="new"))

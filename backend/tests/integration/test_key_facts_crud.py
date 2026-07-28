@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.contacts.entities import Contact
 from src.domain.key_facts.entities import KeyFact
 from src.domain.tenants.entities import Tenant
@@ -17,7 +17,7 @@ from src.infrastructure.persistence.postgres.database import async_session_facto
 @pytest.mark.asyncio
 async def test_key_fact_save_get_list(client: None) -> None:
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         t = Tenant.create(name="KF", slug=f"kf-{uuid4().hex[:8]}")
         await uow.tenants.save(t)
         await uow.flush()
@@ -30,7 +30,7 @@ async def test_key_fact_save_get_list(client: None) -> None:
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         loaded = await uow.key_facts.get(t.id, c.id, "name")
         assert loaded is not None
         assert loaded.value == "Sara"
@@ -42,7 +42,7 @@ async def test_key_fact_save_get_list(client: None) -> None:
 @pytest.mark.asyncio
 async def test_key_fact_update_and_delete(client: None) -> None:
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         t = Tenant.create(name="KF2", slug=f"kf2-{uuid4().hex[:8]}")
         await uow.tenants.save(t)
         await uow.flush()
@@ -54,7 +54,7 @@ async def test_key_fact_update_and_delete(client: None) -> None:
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         loaded = await uow.key_facts.get(t.id, c.id, "name")
         assert loaded is not None
         loaded.update_value("Sarah")
@@ -62,7 +62,7 @@ async def test_key_fact_update_and_delete(client: None) -> None:
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         reloaded = await uow.key_facts.get(t.id, c.id, "name")
         assert reloaded is not None
         assert reloaded.value == "Sarah"
@@ -70,5 +70,5 @@ async def test_key_fact_update_and_delete(client: None) -> None:
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         assert await uow.key_facts.get(t.id, c.id, "name") is None

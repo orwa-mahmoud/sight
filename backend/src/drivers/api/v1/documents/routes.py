@@ -25,7 +25,7 @@ from src.config.settings import get_settings
 from src.domain.llm.usage_sink import LLMUsageSink
 from src.domain.shared.exceptions import EntityNotFoundError
 from src.domain.tenant_config.entities import TenantConfig
-from src.drivers.api.dependencies import CurrentUser, JobPoolDep, UnitOfWorkDep, resolve_tenant_id
+from src.drivers.api.dependencies import CurrentUser, JobPoolDep, SessionDep, UnitOfWorkDep, resolve_tenant_id
 from src.drivers.api.v1.documents.schemas import (
     BulkDeleteRequest,
     BulkDeleteResponse,
@@ -220,6 +220,7 @@ async def retrieve(
     req: RetrieveRequest,
     current_user: CurrentUser,
     uow: UnitOfWorkDep,
+    session: SessionDep,
 ) -> RetrieveResponse:
     """Trace endpoint: run the *production* hybrid retriever (vector + BM25 + RRF +
     the same LLM reranker the agent uses) and return the matched chunks + scores.
@@ -228,7 +229,7 @@ async def retrieve(
     config = await _load_tenant_config(tenant_id, uow)
     rerank_usage = LLMUsageSink()
     retriever = HybridRetriever(
-        session=uow._session,
+        session=session,
         embedder=_build_embedder(config),
         reranker=_build_reranker(config, rerank_usage),
     )

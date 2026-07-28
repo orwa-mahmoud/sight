@@ -10,7 +10,7 @@ from src.application.conversations.commands import SaveThreadMessage
 from src.application.conversations.queries import LoadThreadHistory
 from src.application.conversations.use_cases.load_thread_history import LoadThreadHistoryUseCase
 from src.application.conversations.use_cases.save_thread_message import SaveThreadMessageUseCase
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.conversations.value_objects import ConversationChannel, ConversationRole
 from src.domain.tenants.entities import Tenant
 from src.infrastructure.persistence.postgres.database import async_session_factory
@@ -18,7 +18,7 @@ from src.infrastructure.persistence.postgres.database import async_session_facto
 
 async def _seed_tenant() -> Tenant:
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         tenant = Tenant.create(name="Test Tenant", slug=f"t-{uuid4().hex[:8]}")
         await uow.tenants.save(tenant)
         await uow.commit()
@@ -32,7 +32,7 @@ async def test_save_then_load_round_trip(client: None) -> None:
     thread_id = f"thread-{uuid4().hex[:8]}"
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         await SaveThreadMessageUseCase(uow=uow).execute(
             SaveThreadMessage(
                 tenant_id=tenant.id,
@@ -56,7 +56,7 @@ async def test_save_then_load_round_trip(client: None) -> None:
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         history = await LoadThreadHistoryUseCase(uow=uow).execute(LoadThreadHistory(thread_id=thread_id))
 
     assert len(history) == 2
@@ -72,7 +72,7 @@ async def test_tool_call_args_and_result_preserved(client: None) -> None:
     thread_id = f"thread-{uuid4().hex[:8]}"
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         await SaveThreadMessageUseCase(uow=uow).execute(
             SaveThreadMessage(
                 tenant_id=tenant.id,
@@ -98,7 +98,7 @@ async def test_tool_call_args_and_result_preserved(client: None) -> None:
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         history = await LoadThreadHistoryUseCase(uow=uow).execute(LoadThreadHistory(thread_id=thread_id))
 
     assistant_msg = next(m for m in history if m.role == "assistant")
@@ -115,7 +115,7 @@ async def test_checkpoint_aware_query(client: None) -> None:
     thread_id = f"thread-{uuid4().hex[:8]}"
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         # Older messages
         for i in range(3):
             await SaveThreadMessageUseCase(uow=uow).execute(
@@ -155,7 +155,7 @@ async def test_checkpoint_aware_query(client: None) -> None:
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         conv = await uow.conversations.get_by_thread_id(thread_id)
         assert conv is not None
         since_ckpt = await uow.messages.list_since_last_checkpoint(conv.id)

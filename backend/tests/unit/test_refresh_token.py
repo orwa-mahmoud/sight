@@ -9,7 +9,7 @@ import pytest
 from src.application.auth.commands import RegisterOwner
 from src.application.auth.use_cases.refresh_token import RefreshTokenUseCase
 from src.application.auth.use_cases.register_owner import RegisterOwnerUseCase
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.shared.exceptions import AuthenticationError
 from src.infrastructure.auth.bcrypt_hasher import BcryptPasswordHasher
 from src.infrastructure.auth.jwt_service import JwtService
@@ -23,7 +23,7 @@ _J = JwtService(secret_key="test")
 @pytest.mark.asyncio
 async def test_refresh_success(client=None):
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         slug = f"rf-{uuid4().hex[:8]}"
         reg = RegisterOwnerUseCase(uow=uow, password_hasher=_H, jwt_service=_J)
         result = await reg.execute(
@@ -33,7 +33,7 @@ async def test_refresh_success(client=None):
         )
         await uow.commit()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         uc = RefreshTokenUseCase(uow=uow, jwt_service=_J)
         new_result = await uc.execute(result.user_id)
         assert new_result.access_token
@@ -44,7 +44,7 @@ async def test_refresh_success(client=None):
 @pytest.mark.asyncio
 async def test_refresh_nonexistent_user(client=None):
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         uc = RefreshTokenUseCase(uow=uow, jwt_service=_J)
         with pytest.raises(AuthenticationError):
             await uc.execute(uuid4())

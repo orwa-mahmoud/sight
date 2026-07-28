@@ -22,6 +22,7 @@ from typing import Any
 
 import redis.asyncio as aioredis
 import structlog
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.ai.concurrency import ThreadLock
 from src.ai.context.checkpoint import maybe_create_checkpoint
@@ -64,7 +65,7 @@ _THREAD_LOCK_WAIT_ATTEMPTS = 50
 _THREAD_LOCK_WAIT_INTERVAL_SECONDS = 0.2
 
 
-async def chat_with_agent(inp: ChatInput, *, uow: UnitOfWork) -> ChatResult:
+async def chat_with_agent(inp: ChatInput, *, uow: UnitOfWork, session: AsyncSession) -> ChatResult:
     """Process one inbound message end-to-end. Returns the AI's reply."""
     request_id = uuid.uuid4().hex
 
@@ -155,7 +156,7 @@ async def chat_with_agent(inp: ChatInput, *, uow: UnitOfWork) -> ChatResult:
             messages.append(LLMMessage(role=LLMMessageRole.USER, content=inp.message))
 
         # ── 5. Build LLM client + retriever from tenant config ────
-        llm, retriever, rerank_usage = _build_llm_and_retriever(inp.tenant_id, tenant_config, uow)
+        llm, retriever, rerank_usage = _build_llm_and_retriever(inp.tenant_id, tenant_config, session)
 
         # ── 6. Run LangGraph agent ────────────────────────────────
         logger.info(
@@ -384,7 +385,7 @@ def _get_llm_factory() -> TenantLLMClientFactory:
 
 
 def _build_llm_and_retriever(
-    tenant_id: uuid.UUID, config: TenantConfig, uow: UnitOfWork
+    tenant_id: uuid.UUID, config: TenantConfig, session: AsyncSession
 ) -> tuple[LLMClientPort, HybridRetriever, LLMUsageSink]:
     """Answer-model client + the hybrid retriever + a usage sink for the reranker's
     side calls. Reranking runs on a cheap, dedicated model so each turn pays
@@ -400,7 +401,7 @@ def _build_llm_and_retriever(
         dimensions=1536,
     )
     retriever = HybridRetriever(
-        session=uow._session,
+        session=session,
         embedder=embedder,
         reranker=LLMReranker(rerank_llm, usage_sink=rerank_usage),
     )

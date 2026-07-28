@@ -11,7 +11,7 @@ from src.application.documents.queries import ListDocuments, ListProcessingDocum
 from src.application.documents.use_cases.delete_document import DeleteDocumentUseCase
 from src.application.documents.use_cases.list_documents import ListDocumentsUseCase
 from src.application.documents.use_cases.list_processing_documents import ListProcessingDocumentsUseCase
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.documents.entities import Document
 from src.domain.documents.value_objects import DocumentMimeType
 from src.domain.shared.exceptions import AuthorizationError, EntityNotFoundError
@@ -21,7 +21,7 @@ from src.infrastructure.persistence.postgres.database import async_session_facto
 
 async def _make_tenant() -> Tenant:
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         tenant = Tenant.create(name="Doc Test", slug=f"dt-{uuid4().hex[:8]}")
         await uow.tenants.save(tenant)
         await uow.commit()
@@ -33,7 +33,7 @@ async def _make_tenant() -> Tenant:
 async def test_list_documents_empty(client: None) -> None:
     tenant = await _make_tenant()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         result = await ListDocumentsUseCase(uow=uow).execute(ListDocuments(tenant_id=tenant.id))
         assert result == []
 
@@ -43,7 +43,7 @@ async def test_list_documents_empty(client: None) -> None:
 async def test_list_documents_with_entries(client: None) -> None:
     tenant = await _make_tenant()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         d = Document.upload(
             tenant_id=tenant.id,
             uploaded_by_user_id=None,
@@ -54,7 +54,7 @@ async def test_list_documents_with_entries(client: None) -> None:
         await uow.documents.save(d)
         await uow.commit()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         result = await ListDocumentsUseCase(uow=uow).execute(ListDocuments(tenant_id=tenant.id))
         assert len(result) == 1
         assert result[0].filename == "a.md"
@@ -67,7 +67,7 @@ async def test_list_processing_returns_only_in_flight_documents(client: None) ->
     so the indicator (which polls it) re-derives in-flight work after a refresh."""
     tenant = await _make_tenant()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         uploaded = Document.upload(
             tenant_id=tenant.id,
             uploaded_by_user_id=None,
@@ -96,7 +96,7 @@ async def test_list_processing_returns_only_in_flight_documents(client: None) ->
             await uow.documents.save(d)
         await uow.commit()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         result = await ListProcessingDocumentsUseCase(uow=uow).execute(
             ListProcessingDocuments(tenant_id=tenant.id, active_since=datetime.now(UTC) - timedelta(hours=1))
         )
@@ -111,7 +111,7 @@ async def test_list_processing_excludes_documents_stuck_past_cutoff(client: None
     stops polling it — the reaper reclaims it out of band."""
     tenant = await _make_tenant()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         fresh = Document.upload(
             tenant_id=tenant.id,
             uploaded_by_user_id=None,
@@ -131,7 +131,7 @@ async def test_list_processing_excludes_documents_stuck_past_cutoff(client: None
             await uow.documents.save(d)
         await uow.commit()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         result = await ListProcessingDocumentsUseCase(uow=uow).execute(
             ListProcessingDocuments(tenant_id=tenant.id, active_since=datetime.now(UTC) - timedelta(minutes=15))
         )
@@ -144,7 +144,7 @@ async def test_list_processing_isolated_by_tenant(client: None) -> None:
     tenant_a = await _make_tenant()
     tenant_b = await _make_tenant()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         d = Document.upload(
             tenant_id=tenant_a.id,
             uploaded_by_user_id=None,
@@ -155,7 +155,7 @@ async def test_list_processing_isolated_by_tenant(client: None) -> None:
         await uow.documents.save(d)
         await uow.commit()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         result = await ListProcessingDocumentsUseCase(uow=uow).execute(
             ListProcessingDocuments(tenant_id=tenant_b.id, active_since=datetime.now(UTC) - timedelta(hours=1))
         )
@@ -181,7 +181,7 @@ async def test_list_stuck_returns_only_stale_in_flight_documents(client: None) -
         )
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
 
         stale_uploaded = _doc("stale-uploaded.md")
         stale_uploaded.updated_at = old
@@ -202,7 +202,7 @@ async def test_list_stuck_returns_only_stale_in_flight_documents(client: None) -
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         await uow.set_tenant_scope(tenant.id)
         stuck = await uow.documents.list_stuck_for_tenant(tenant.id, older_than=cutoff)
         assert {d.filename for d in stuck} == {"stale-uploaded.md", "stale-ingesting.md"}
@@ -221,7 +221,7 @@ async def test_reaper_requeues_stuck_docs_across_all_tenants(client: None) -> No
     t1 = await _make_tenant()
     t2 = await _make_tenant()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         for t in (t1, t2):
             doc = Document.upload(
                 tenant_id=t.id,
@@ -247,7 +247,7 @@ async def test_reaper_requeues_stuck_docs_across_all_tenants(client: None) -> No
 async def test_delete_document_success(client: None) -> None:
     tenant = await _make_tenant()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         d = Document.upload(
             tenant_id=tenant.id,
             uploaded_by_user_id=None,
@@ -258,11 +258,11 @@ async def test_delete_document_success(client: None) -> None:
         await uow.documents.save(d)
         await uow.commit()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         await DeleteDocumentUseCase(uow=uow).execute(tenant_id=tenant.id, document_id=d.id)
         await uow.commit()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         assert await uow.documents.get_by_id(d.id) is None
 
 
@@ -270,7 +270,7 @@ async def test_delete_document_success(client: None) -> None:
 @pytest.mark.asyncio
 async def test_delete_document_not_found(client: None) -> None:
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         with pytest.raises(EntityNotFoundError):
             await DeleteDocumentUseCase(uow=uow).execute(tenant_id=uuid4(), document_id=uuid4())
 
@@ -281,7 +281,7 @@ async def test_delete_document_wrong_tenant(client: None) -> None:
     tenant_a = await _make_tenant()
     tenant_b = await _make_tenant()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         d = Document.upload(
             tenant_id=tenant_a.id,
             uploaded_by_user_id=None,
@@ -292,6 +292,6 @@ async def test_delete_document_wrong_tenant(client: None) -> None:
         await uow.documents.save(d)
         await uow.commit()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         with pytest.raises(AuthorizationError):
             await DeleteDocumentUseCase(uow=uow).execute(tenant_id=tenant_b.id, document_id=d.id)

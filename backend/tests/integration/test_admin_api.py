@@ -7,8 +7,8 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
-from src.application.shared.unit_of_work import UnitOfWork
 from src.bootstrap.container import set_platform_admin_use_case
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.infrastructure.persistence.postgres.database import async_session_factory
 
 
@@ -32,7 +32,7 @@ async def _register(client: AsyncClient, email: str) -> tuple[str, str, str]:
 
 async def _promote(email: str) -> None:
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         await set_platform_admin_use_case(uow).execute(email=email, granted=True)
         await session.commit()
 
@@ -83,7 +83,7 @@ async def test_admin_tenant_row_counts_members_and_documents(client: AsyncClient
     from uuid import UUID
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         member_email = f"member-{uuid.uuid4().hex[:6]}@test.com"
         member = User.create(email=member_email, hashed_password="h")
         await uow.users.save(member)

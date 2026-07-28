@@ -49,7 +49,7 @@ async def test_chat_no_tenant_link_raises() -> None:
     req = ChatRequest(message="hi")
 
     with pytest.raises(AuthenticationError, match="not associated"):
-        await chat(request=_mock_request(), req=req, current_user=user, uow=uow)
+        await chat(request=_mock_request(), req=req, current_user=user, uow=uow, session=MagicMock())
 
 
 @pytest.mark.asyncio
@@ -70,7 +70,7 @@ async def test_chat_happy_path() -> None:
     )
 
     with patch("src.drivers.api.webhooks.chat_api.chat_with_agent", new_callable=AsyncMock, return_value=mock_result):
-        resp = await chat(request=_mock_request(), req=req, current_user=user, uow=uow)
+        resp = await chat(request=_mock_request(), req=req, current_user=user, uow=uow, session=MagicMock())
 
     assert resp.response == "Hi!"
     assert resp.thread_id == "t-1"
@@ -91,6 +91,6 @@ async def test_chat_escalated_result() -> None:
     mock_result = ChatResult(response="Let me connect you.", thread_id="t-2", escalated=True, request_id="r-2")
 
     with patch("src.drivers.api.webhooks.chat_api.chat_with_agent", new_callable=AsyncMock, return_value=mock_result):
-        resp = await chat(request=_mock_request(), req=req, current_user=user, uow=uow)
+        resp = await chat(request=_mock_request(), req=req, current_user=user, uow=uow, session=MagicMock())
 
     assert resp.escalated is True
