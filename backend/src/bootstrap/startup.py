@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import structlog
 
-from src.application.shared.unit_of_work import UnitOfWork
 from src.bootstrap.container import set_platform_admin_use_case
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.config.settings import Settings
 from src.domain.shared.exceptions import EntityNotFoundError
 from src.infrastructure.persistence.postgres.database import async_session_factory
@@ -44,7 +44,7 @@ async def bootstrap_platform_admin(settings: Settings) -> None:
     if not email:
         return
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         try:
             await set_platform_admin_use_case(uow).execute(email=email, granted=True)
             await session.commit()

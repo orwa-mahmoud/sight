@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 
 from src.ai.context.memory import load_key_facts_context
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.contacts.entities import Contact
 from src.domain.key_facts.entities import KeyFact
 from src.domain.tenants.entities import Tenant
@@ -60,7 +60,7 @@ async def test_load_key_facts_neutralizes_prompt_injection() -> None:
 @pytest.mark.asyncio
 async def test_load_key_facts_empty(client: None) -> None:
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         t = Tenant.create(name="Mem", slug=f"mem-{uuid4().hex[:8]}")
         await uow.tenants.save(t)
         await uow.flush()
@@ -69,7 +69,7 @@ async def test_load_key_facts_empty(client: None) -> None:
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         result = await load_key_facts_context(
             tenant_id=t.id,
             contact_id=c.id,
@@ -82,7 +82,7 @@ async def test_load_key_facts_empty(client: None) -> None:
 @pytest.mark.asyncio
 async def test_load_key_facts_with_data(client: None) -> None:
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         t = Tenant.create(name="Mem2", slug=f"mem2-{uuid4().hex[:8]}")
         await uow.tenants.save(t)
         await uow.flush()
@@ -95,7 +95,7 @@ async def test_load_key_facts_with_data(client: None) -> None:
         await uow.commit()
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         result = await load_key_facts_context(
             tenant_id=t.id,
             contact_id=c.id,

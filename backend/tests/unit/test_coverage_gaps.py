@@ -90,7 +90,7 @@ class TestWhatsAppWebhookPostFlow:
     @patch("src.drivers.api.webhooks.whatsapp.chat_with_agent", new_callable=AsyncMock)
     async def test_webhook_post_success_with_reply(self, mock_chat: AsyncMock, mock_send: AsyncMock) -> None:
         """Full success flow: config found, signature passes, agent called, reply sent."""
-        from src.application.shared.unit_of_work import UnitOfWork
+        from src.bootstrap.unit_of_work import create_unit_of_work
         from src.domain.tenant_config.entities import TenantConfig
         from src.domain.tenants.entities import Tenant
         from src.domain.users.entities import User, UserTenant
@@ -99,7 +99,7 @@ class TestWhatsAppWebhookPostFlow:
 
         # Setup: create tenant + config with WA tokens + app_secret
         async with async_session_factory() as session:
-            uow = UnitOfWork(session)
+            uow = create_unit_of_work(session)
             tenant = Tenant.create(name="WA Test", slug=f"wa-{uuid4().hex[:8]}")
             await uow.tenants.save(tenant)
             user = User.create(email=f"{uuid4().hex[:8]}@test.com", hashed_password="hash")
@@ -167,7 +167,7 @@ class TestWhatsAppWebhookPostFlow:
     async def test_webhook_post_agent_exception_returns_503(self, mock_chat: AsyncMock) -> None:
         """When chat_with_agent raises, the handler asks Meta to redeliver (503)
         instead of acking a lost reply."""
-        from src.application.shared.unit_of_work import UnitOfWork
+        from src.bootstrap.unit_of_work import create_unit_of_work
         from src.domain.tenant_config.entities import TenantConfig
         from src.domain.tenants.entities import Tenant
         from src.domain.users.entities import User, UserTenant
@@ -175,7 +175,7 @@ class TestWhatsAppWebhookPostFlow:
         from src.infrastructure.persistence.postgres.database import async_session_factory
 
         async with async_session_factory() as session:
-            uow = UnitOfWork(session)
+            uow = create_unit_of_work(session)
             tenant = Tenant.create(name="WA Err", slug=f"wae-{uuid4().hex[:8]}")
             await uow.tenants.save(tenant)
             user = User.create(email=f"{uuid4().hex[:8]}@test.com", hashed_password="hash")
@@ -231,7 +231,7 @@ class TestWhatsAppVerifySuccess:
     """Cover line 46: successful verification returns the challenge."""
 
     async def test_verify_success_returns_challenge(self) -> None:
-        from src.application.shared.unit_of_work import UnitOfWork
+        from src.bootstrap.unit_of_work import create_unit_of_work
         from src.domain.tenant_config.entities import TenantConfig
         from src.domain.tenants.entities import Tenant
         from src.domain.users.entities import User, UserTenant
@@ -239,7 +239,7 @@ class TestWhatsAppVerifySuccess:
         from src.infrastructure.persistence.postgres.database import async_session_factory
 
         async with async_session_factory() as session:
-            uow = UnitOfWork(session)
+            uow = create_unit_of_work(session)
             tenant = Tenant.create(name="VerTest", slug=f"vt-{uuid4().hex[:8]}")
             await uow.tenants.save(tenant)
             user = User.create(email=f"{uuid4().hex[:8]}@test.com", hashed_password="hash")
@@ -287,7 +287,7 @@ class TestWhatsAppWebhookSignatureCheck:
 
     async def test_webhook_post_bad_signature_returns_403(self) -> None:
         """When signature check fails, return 403."""
-        from src.application.shared.unit_of_work import UnitOfWork
+        from src.bootstrap.unit_of_work import create_unit_of_work
         from src.domain.tenant_config.entities import TenantConfig
         from src.domain.tenants.entities import Tenant
         from src.domain.users.entities import User, UserTenant
@@ -295,7 +295,7 @@ class TestWhatsAppWebhookSignatureCheck:
         from src.infrastructure.persistence.postgres.database import async_session_factory
 
         async with async_session_factory() as session:
-            uow = UnitOfWork(session)
+            uow = create_unit_of_work(session)
             tenant = Tenant.create(name="SigTest", slug=f"sig-{uuid4().hex[:8]}")
             await uow.tenants.save(tenant)
             user = User.create(email=f"{uuid4().hex[:8]}@test.com", hashed_password="hash")

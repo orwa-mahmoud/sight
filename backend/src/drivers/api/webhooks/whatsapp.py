@@ -18,6 +18,7 @@ from fastapi import APIRouter, Header, Query, Request, Response
 from src.ai.gateway import chat_with_agent
 from src.ai.types import ChatInput
 from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.conversations.value_objects import ConversationChannel
 from src.domain.tenant_config.entities import TenantConfig
 from src.domain.tenants.value_objects import TenantStatus
@@ -49,7 +50,7 @@ async def whatsapp_verify(
         return Response(status_code=400)
 
     async for session in get_session():
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         config = await uow.tenant_configs.get_by_tenant_id(tid)
         if config and hub_mode == "subscribe" and _verify_token_matches(hub_verify_token, config.whatsapp_verify_token):
             return Response(content=hub_challenge, media_type="text/plain")
@@ -109,7 +110,7 @@ async def _handle_whatsapp_post(
     tid: UUID, body: bytes, payload: dict[str, Any], sig: str | None, tenant_id_raw: str
 ) -> int:
     async for session in get_session():
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         try:
             validated = await _validate_whatsapp_request(uow, tid, body, sig, tenant_id_raw)
             if isinstance(validated, int):
@@ -151,6 +152,7 @@ async def _handle_whatsapp_post(
                     provider_message_id=incoming.message_id,
                 ),
                 uow=uow,
+                session=session,
             )
             await uow.commit()
             if not result.duplicate:

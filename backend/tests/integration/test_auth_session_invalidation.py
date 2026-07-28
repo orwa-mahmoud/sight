@@ -8,7 +8,7 @@ from uuid import UUID
 import pytest
 from httpx import AsyncClient
 
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.infrastructure.persistence.postgres.database import async_session_factory
 from tests.conftest import register_and_token
 
@@ -25,7 +25,7 @@ async def test_token_issued_before_password_change_is_rejected(client: AsyncClie
     # Simulate a later password change by pushing password_changed_at past the
     # token's iat (deterministic — no sleeping on wall-clock seconds).
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         user = await uow.users.get_by_id(UUID(user_id))
         assert user is not None
         user.password_changed_at = datetime.now(UTC) + timedelta(seconds=60)

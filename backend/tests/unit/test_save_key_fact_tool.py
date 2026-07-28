@@ -8,7 +8,7 @@ import pytest
 
 from src.ai.tools.remove_key_fact import REMOVE_KEY_FACT_DEF, run_remove_key_fact
 from src.ai.tools.save_key_fact import SAVE_KEY_FACT_DEF, run_save_key_fact
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.contacts.entities import Contact
 from src.domain.key_facts.entities import KeyFact
 from src.domain.tenants.entities import Tenant
@@ -29,7 +29,7 @@ def test_remove_key_fact_def_shape() -> None:
 @pytest.mark.asyncio
 async def test_save_key_fact_creates_new(client: None) -> None:
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         t = Tenant.create(name="SKF", slug=f"skf-{uuid4().hex[:8]}")
         await uow.tenants.save(t)
         await uow.flush()
@@ -42,7 +42,7 @@ async def test_save_key_fact_creates_new(client: None) -> None:
             arguments={"key": "name", "value": "Sara"},
             tenant_id=t.id,
             contact_id=c.id,
-            uow=UnitOfWork(session),
+            uow=create_unit_of_work(session),
         )
         await session.commit()
     assert result["status"] == "saved"
@@ -52,7 +52,7 @@ async def test_save_key_fact_creates_new(client: None) -> None:
 @pytest.mark.asyncio
 async def test_save_key_fact_updates_existing(client: None) -> None:
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         t = Tenant.create(name="SKF2", slug=f"skf2-{uuid4().hex[:8]}")
         await uow.tenants.save(t)
         await uow.flush()
@@ -68,7 +68,7 @@ async def test_save_key_fact_updates_existing(client: None) -> None:
             arguments={"key": "name", "value": "New"},
             tenant_id=t.id,
             contact_id=c.id,
-            uow=UnitOfWork(session),
+            uow=create_unit_of_work(session),
         )
         await session.commit()
     assert result["status"] == "updated"
@@ -82,7 +82,7 @@ async def test_save_key_fact_skips_empty(client: None) -> None:
             arguments={"key": "", "value": ""},
             tenant_id=uuid4(),
             contact_id=uuid4(),
-            uow=UnitOfWork(session),
+            uow=create_unit_of_work(session),
         )
     assert result["status"] == "skipped"
 
@@ -91,7 +91,7 @@ async def test_save_key_fact_skips_empty(client: None) -> None:
 @pytest.mark.asyncio
 async def test_remove_key_fact_removes(client: None) -> None:
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         t = Tenant.create(name="RKF", slug=f"rkf-{uuid4().hex[:8]}")
         await uow.tenants.save(t)
         await uow.flush()
@@ -107,7 +107,7 @@ async def test_remove_key_fact_removes(client: None) -> None:
             arguments={"key": "name"},
             tenant_id=t.id,
             contact_id=c.id,
-            uow=UnitOfWork(session),
+            uow=create_unit_of_work(session),
         )
         await session.commit()
     assert result["status"] == "removed"
@@ -121,6 +121,6 @@ async def test_remove_key_fact_not_found(client: None) -> None:
             arguments={"key": "nonexistent"},
             tenant_id=uuid4(),
             contact_id=uuid4(),
-            uow=UnitOfWork(session),
+            uow=create_unit_of_work(session),
         )
     assert result["status"] == "not_found"

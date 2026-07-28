@@ -86,7 +86,7 @@ async def test_update_embedding_blocked_when_documents_exist(client: AsyncClient
     """Switching the embedding model after ingestion would orphan existing vectors."""
     from uuid import UUID
 
-    from src.application.shared.unit_of_work import UnitOfWork
+    from src.bootstrap.unit_of_work import create_unit_of_work
     from src.domain.documents.entities import Chunk, Document
     from src.domain.documents.value_objects import DocumentMimeType
     from src.infrastructure.persistence.postgres.database import async_session_factory
@@ -95,7 +95,7 @@ async def test_update_embedding_blocked_when_documents_exist(client: AsyncClient
 
     # Seed one ingested chunk for this tenant, embedded under the current model.
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         doc = Document.upload(
             tenant_id=UUID(tenant_id),
             uploaded_by_user_id=None,

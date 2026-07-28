@@ -20,7 +20,7 @@ import pytest_asyncio
 from sqlalchemy import NullPool, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.tenants.entities import Tenant
 from src.infrastructure.persistence.postgres.database import async_session_factory
 
@@ -40,7 +40,7 @@ def _restricted_url() -> str:
 async def restricted_engine(_clean_db: None) -> AsyncIterator[AsyncEngine]:
     # Seed two tenants, each with one contact (contacts is RLS-protected).
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         tenant_a = Tenant.create(name="Tenant A", slug="rls-a")
         tenant_b = Tenant.create(name="Tenant B", slug="rls-b")
         await uow.tenants.save(tenant_a)
@@ -90,8 +90,8 @@ async def _count_contacts(engine: AsyncEngine, tenant_scope: str | None) -> int:
 async def test_rls_scopes_reads_to_the_current_tenant(restricted_engine: AsyncEngine) -> None:
     # Find the two tenants we seeded.
     async with async_session_factory() as session:
-        a = await UnitOfWork(session).tenants.get_by_slug("rls-a")
-        b = await UnitOfWork(session).tenants.get_by_slug("rls-b")
+        a = await create_unit_of_work(session).tenants.get_by_slug("rls-a")
+        b = await create_unit_of_work(session).tenants.get_by_slug("rls-b")
     assert a is not None and b is not None
 
     # Scoped to A → only A's contact; scoped to B → only B's.

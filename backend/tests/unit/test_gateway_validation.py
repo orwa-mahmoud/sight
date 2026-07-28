@@ -29,6 +29,7 @@ async def test_gateway_rejects_missing_config() -> None:
                 sender_identifier="test@x.com",
             ),
             uow=uow,
+            session=MagicMock(),
         )
 
 
@@ -51,4 +52,5 @@ async def test_gateway_rejects_empty_api_key() -> None:
                 sender_identifier="test@x.com",
             ),
             uow=uow,
+            session=MagicMock(),
         )

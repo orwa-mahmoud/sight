@@ -143,7 +143,7 @@ async def test_telegram_webhook_no_config_returns_404() -> None:
 
     with (
         patch("src.drivers.api.webhooks.telegram.get_session", fake_get_session),
-        patch("src.drivers.api.webhooks.telegram.UnitOfWork", return_value=mock_uow),
+        patch("src.drivers.api.webhooks.telegram.create_unit_of_work", return_value=mock_uow),
     ):
         resp = await telegram_webhook(
             tenant_id=str(tid),
@@ -174,7 +174,7 @@ async def test_telegram_webhook_invalid_secret_returns_403() -> None:
 
     with (
         patch("src.drivers.api.webhooks.telegram.get_session", fake_get_session),
-        patch("src.drivers.api.webhooks.telegram.UnitOfWork", return_value=mock_uow),
+        patch("src.drivers.api.webhooks.telegram.create_unit_of_work", return_value=mock_uow),
     ):
         resp = await telegram_webhook(
             tenant_id=str(tid),
@@ -209,7 +209,7 @@ async def test_telegram_webhook_happy_path_with_reply() -> None:
 
     with (
         patch("src.drivers.api.webhooks.telegram.get_session", fake_get_session),
-        patch("src.drivers.api.webhooks.telegram.UnitOfWork", return_value=mock_uow),
+        patch("src.drivers.api.webhooks.telegram.create_unit_of_work", return_value=mock_uow),
         patch(
             "src.drivers.api.webhooks.telegram.chat_with_agent",
             new_callable=AsyncMock,
@@ -250,7 +250,7 @@ async def test_telegram_webhook_skips_duplicate_delivery() -> None:
 
     with (
         patch("src.drivers.api.webhooks.telegram.get_session", fake_get_session),
-        patch("src.drivers.api.webhooks.telegram.UnitOfWork", return_value=mock_uow),
+        patch("src.drivers.api.webhooks.telegram.create_unit_of_work", return_value=mock_uow),
         patch(
             "src.drivers.api.webhooks.telegram.was_message_processed",
             new_callable=AsyncMock,
@@ -293,7 +293,7 @@ async def test_telegram_webhook_acknowledges_non_text_message() -> None:
 
     with (
         patch("src.drivers.api.webhooks.telegram.get_session", fake_get_session),
-        patch("src.drivers.api.webhooks.telegram.UnitOfWork", return_value=mock_uow),
+        patch("src.drivers.api.webhooks.telegram.create_unit_of_work", return_value=mock_uow),
         patch("src.drivers.api.webhooks.telegram.chat_with_agent", new_callable=AsyncMock) as mock_chat,
         patch(
             "src.drivers.api.webhooks.telegram.was_message_processed",
@@ -344,7 +344,7 @@ async def test_telegram_webhook_exception_rolls_back() -> None:
 
     with (
         patch("src.drivers.api.webhooks.telegram.get_session", fake_get_session),
-        patch("src.drivers.api.webhooks.telegram.UnitOfWork", return_value=mock_uow),
+        patch("src.drivers.api.webhooks.telegram.create_unit_of_work", return_value=mock_uow),
         patch("src.drivers.api.webhooks.telegram.was_message_processed", new_callable=AsyncMock, return_value=False),
         patch(
             "src.drivers.api.webhooks.telegram.chat_with_agent",
@@ -396,7 +396,7 @@ async def test_telegram_webhook_saves_shared_contact_phone() -> None:
 
     with (
         patch("src.drivers.api.webhooks.telegram.get_session", fake_get_session),
-        patch("src.drivers.api.webhooks.telegram.UnitOfWork", return_value=mock_uow),
+        patch("src.drivers.api.webhooks.telegram.create_unit_of_work", return_value=mock_uow),
         patch("src.drivers.api.webhooks.telegram.was_message_processed", new_callable=AsyncMock, return_value=False),
         patch("src.drivers.api.webhooks.telegram.mark_message_processed", new_callable=AsyncMock),
         patch("src.drivers.api.webhooks.telegram.chat_with_agent", new_callable=AsyncMock) as mock_chat,
@@ -438,7 +438,7 @@ async def test_telegram_webhook_prompts_for_phone_when_unlinked() -> None:
 
     with (
         patch("src.drivers.api.webhooks.telegram.get_session", fake_get_session),
-        patch("src.drivers.api.webhooks.telegram.UnitOfWork", return_value=mock_uow),
+        patch("src.drivers.api.webhooks.telegram.create_unit_of_work", return_value=mock_uow),
         patch("src.drivers.api.webhooks.telegram.was_message_processed", new_callable=AsyncMock, return_value=False),
         patch("src.drivers.api.webhooks.telegram.mark_message_processed", new_callable=AsyncMock),
         patch("src.drivers.api.webhooks.telegram.chat_with_agent", new_callable=AsyncMock, return_value=chat_result),

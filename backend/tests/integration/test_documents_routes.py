@@ -47,7 +47,7 @@ async def test_delete_nonexistent_document(client: AsyncClient) -> None:
 async def test_bulk_delete_removes_only_own_documents_in_one_request(client: AsyncClient) -> None:
     from uuid import UUID, uuid4
 
-    from src.application.shared.unit_of_work import UnitOfWork
+    from src.bootstrap.unit_of_work import create_unit_of_work
     from src.domain.documents.entities import Document
     from src.domain.documents.value_objects import DocumentMimeType
     from src.domain.tenants.entities import Tenant
@@ -61,7 +61,7 @@ async def test_bulk_delete_removes_only_own_documents_in_one_request(client: Asy
         )
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         mine = [_doc(UUID(tenant_id), f"mine-{i}.md") for i in range(3)]
         other_tenant = Tenant.create(name="Other", slug=f"other-{uuid4().hex[:8]}")
         await uow.tenants.save(other_tenant)
@@ -84,5 +84,5 @@ async def test_bulk_delete_removes_only_own_documents_in_one_request(client: Asy
     remaining = await client.get("/api/v1/documents", headers={"Authorization": f"Bearer {token}"})
     assert remaining.json() == []
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         assert await uow.documents.get_by_id(foreign.id) is not None

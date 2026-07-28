@@ -7,7 +7,7 @@ from httpx import AsyncClient
 
 from src.application.llm_usage.commands import RecordTokenUsage
 from src.application.llm_usage.use_cases.record_token_usage import RecordTokenUsageUseCase
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.infrastructure.persistence.postgres.database import async_session_factory
 
 
@@ -60,7 +60,7 @@ async def test_usage_stats_aggregate_after_recording(client: AsyncClient) -> Non
 
     # Record two LLM calls directly through the use case.
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         await RecordTokenUsageUseCase(uow=uow).execute(
             RecordTokenUsage(
                 tenant_id=tenant_id,

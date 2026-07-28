@@ -20,7 +20,7 @@ import structlog
 from arq import cron
 from arq.connections import RedisSettings
 
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.config.settings import get_settings
 from src.domain.documents.entities import Document
 from src.drivers.jobs.ingestion import ingest_document
@@ -43,7 +43,7 @@ async def reap_stuck_documents(ctx: dict[str, Any]) -> None:
     # RLS-scoped, so listing them needs no scope.
     stuck: list[Document] = []
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         for tenant in await uow.tenants.list_all():
             await uow.set_tenant_scope(tenant.id)
             stuck.extend(await uow.documents.list_stuck_for_tenant(tenant.id, older_than=cutoff))

@@ -14,15 +14,15 @@ import argparse
 import asyncio
 import sys
 
-from src.application.shared.unit_of_work import UnitOfWork
 from src.bootstrap.container import set_platform_admin_use_case
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.shared.exceptions import EntityNotFoundError
 from src.infrastructure.persistence.postgres.database import async_session_factory
 
 
 async def _set_admin(email: str, *, granted: bool) -> int:
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         try:
             is_admin = await set_platform_admin_use_case(uow).execute(email=email, granted=granted)
             await session.commit()

@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 
 from src.ai.context.checkpoint import _build_summarizer_input, maybe_create_checkpoint
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.conversations.entities import Conversation, Message
 from src.domain.conversations.value_objects import ConversationChannel, ConversationRole
 from src.domain.llm.value_objects import LLMCallResult, TokenUsage
@@ -22,7 +22,7 @@ async def test_checkpoint_not_triggered_below_threshold(client: None) -> None:
     """If tokens since last checkpoint < 3000, no checkpoint is created."""
     tenant_id = uuid4()
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         from src.domain.tenants.entities import Tenant
 
         t = Tenant.create(name="CP", slug=f"cp-{uuid4().hex[:8]}")
@@ -63,7 +63,7 @@ async def test_checkpoint_not_triggered_below_threshold(client: None) -> None:
 async def test_checkpoint_triggered_above_threshold(client: None) -> None:
     """When tokens exceed 3000, a checkpoint message is created."""
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         from src.domain.tenants.entities import Tenant
 
         t = Tenant.create(name="CP2", slug=f"cp2-{uuid4().hex[:8]}")
@@ -118,7 +118,7 @@ async def test_checkpoint_triggered_above_threshold(client: None) -> None:
 async def test_checkpoint_records_summarizer_usage(client: None) -> None:
     """The summarizer LLM call is billable and must be recorded (source=checkpoint)."""
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         from src.domain.tenants.entities import Tenant
 
         t = Tenant.create(name="CP3", slug=f"cp3-{uuid4().hex[:8]}")
@@ -177,7 +177,7 @@ async def test_saved_messages_accumulate_token_count(client: None) -> None:
     from src.domain.tenants.entities import Tenant
 
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         t = Tenant.create(name="CP4", slug=f"cp4-{uuid4().hex[:8]}")
         await uow.tenants.save(t)
         await uow.flush()

@@ -18,6 +18,7 @@ import structlog
 from src.application.documents.commands import ProcessDocument
 from src.application.documents.use_cases.process_document import ProcessDocumentUseCase
 from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.config.settings import get_settings
 from src.domain.documents.entities import Document
 from src.domain.documents.value_objects import DocumentStatus
@@ -64,7 +65,7 @@ async def _fail(uow: UnitOfWork, doc: Document, reason: str) -> None:
 
 async def ingest_document(*, tenant_id: UUID, document_id: UUID, filename: str) -> None:
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         await uow.set_tenant_scope(tenant_id)
         doc = await uow.documents.get_by_id(document_id)
         if doc is None:

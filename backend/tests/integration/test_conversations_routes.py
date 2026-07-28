@@ -8,7 +8,7 @@ from uuid import UUID
 import pytest
 from httpx import AsyncClient
 
-from src.application.shared.unit_of_work import UnitOfWork
+from src.bootstrap.unit_of_work import create_unit_of_work
 from src.domain.conversations.entities import Conversation, Message
 from src.domain.conversations.value_objects import ConversationChannel, ConversationRole
 from src.infrastructure.persistence.postgres.database import async_session_factory
@@ -20,7 +20,7 @@ async def _seed_conversation_with_messages(
 ) -> tuple[UUID, str]:
     """Create a conversation with two visible messages and return (conv_id, thread_id)."""
     async with async_session_factory() as session:
-        uow = UnitOfWork(session)
+        uow = create_unit_of_work(session)
         conv = Conversation.start(
             tenant_id=tenant_id,
             thread_id=f"thread-test-{tenant_id.hex[:8]}",
