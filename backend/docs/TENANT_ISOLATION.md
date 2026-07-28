@@ -28,12 +28,32 @@ App-layer enforcement is correct but relies on every present and future query
 remembering to filter by `tenant_id`. A single missed filter is a cross-tenant
 leak with nothing to catch it at the database boundary.
 
-## Defense in depth: Row-Level Security (RLS) — implemented, opt-in
+## Defense in depth: Row-Level Security (RLS) — on by default
 
 RLS makes the database itself refuse cross-tenant rows, beneath the app-layer
-filters. It is **implemented** but **inert until you switch the app off the
-superuser role** (activation below), so it ships disabled-by-default and the
-existing test suite (which connects as `postgres`) is unaffected.
+filters. It is **active in the default Docker stack**: the app connects as
+`sight_app`, a `NOSUPERUSER`/`NOBYPASSRLS` role that owns no tables, so the
+policies apply to every statement it runs.
+
+Postgres skips RLS for three kinds of caller, and the setup avoids all three:
+
+| Bypass | How it is closed |
+| --- | --- |
+| Superusers | `DATABASE_URL` points at `sight_app`, never `postgres` |
+| `BYPASSRLS` roles | the role is created `NOBYPASSRLS` |
+| A table's **owner** | every policied table is `FORCE ROW LEVEL SECURITY` (migration `b5c1a7d9e204`), so even `postgres` is subject |
+
+The owner case is the quiet one: `ENABLE ROW LEVEL SECURITY` alone leaves the
+owner exempt, so an app connecting as the role that ran the migrations reads
+every tenant's rows with no error and no warning.
+
+Migrations still run as the owner (`DATABASE_URL_SYNC`), because they create
+and alter tables. Only the runtime drops privileges.
+
+`tests/integration/test_tenant_rls.py` proves it: it drops to a non-superuser
+role with `SET LOCAL ROLE`, then asserts one tenant cannot read or write
+another's rows, that an unset scope returns nothing (fail-closed), and that
+every policied table is both `ENABLE`d and `FORCE`d.
 
 What's in the codebase:
 
@@ -63,15 +83,25 @@ known), `user_tenants` (read during auth, before scope is set), `tenant_configs`
 token for preview/accept). These stay app-layer-filtered; `tenant_configs`
 secrets are additionally encrypted at rest.
 
-### Activating RLS
+### Docker: nothing to do
+
+`docker compose up` creates `sight_app` on the database's first boot
+(`backend/scripts/postgres-init/`) from `APP_DB_ROLE` / `APP_DB_PASSWORD`, and
+the `b5c1a7d9e204` migration grants it and forces the policies. `DATABASE_URL`
+already points at it. Set a real `APP_DB_PASSWORD` before deploying.
+
+Leaving `APP_DB_PASSWORD` empty skips the role — the app then connects as the
+superuser and RLS enforces nothing. The init script says so on stderr.
+
+### Anywhere else
 
 1. Create the role: `psql -U postgres -d <db> -v app_password="'…'" -f
    scripts/create_app_role.sql` (run against every environment).
-2. Point `DATABASE_URL` / `DATABASE_URL_SYNC` at `sight_app`.
-3. Keep running migrations as the owning superuser (`postgres`).
-4. Validate each flow end-to-end under the new role before production — the
-   wiring covers the known paths, but a new flow that reads an RLS table without
-   first setting scope will (correctly) see nothing.
+2. Point `DATABASE_URL` at `sight_app`; leave `DATABASE_URL_SYNC` on the owner
+   so migrations can still create and alter tables.
+3. Run `alembic upgrade head` — it grants the role and forces the policies.
+4. Validate each flow end-to-end under the new role — a flow that reads an RLS
+   table without first setting scope will (correctly) see nothing.
 
 A future platform-admin DB path could use a `BYPASSRLS` role as the single,
 auditable exception instead of re-scoping per tenant.

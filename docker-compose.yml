@@ -6,6 +6,9 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      # Creates the least-privilege runtime role on first boot, so the app
+      # connects as a non-superuser and the RLS policies actually enforce.
+      - ./backend/scripts/postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s

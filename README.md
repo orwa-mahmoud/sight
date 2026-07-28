@@ -39,8 +39,11 @@
   owner's inbox with the AI's attempt for context; the reply relays back.
 - **Omnichannel** — WhatsApp Cloud API, Telegram, and a built-in chat/dashboard,
   all behind one agent gateway.
-- **Multi-tenant by design** — strict per-tenant isolation at the app layer plus
-  Postgres Row-Level Security; per-tenant LLM provider/model/keys.
+- **Multi-tenant by design** — per-tenant isolation at the app layer, and again
+  in the database: the app connects as a least-privilege role so Postgres
+  Row-Level Security enforces it (Postgres exempts superusers, `BYPASSRLS`
+  roles and — without `FORCE` — a table's owner, so none of those is the
+  runtime identity). Per-tenant LLM provider/model/keys.
 - **Per-contact memory + cost accounting** — the agent remembers key facts across
   conversations and tracks token spend per tenant.
 - **Bilingual UI** — English + Arabic with full RTL, light/dark mode.
