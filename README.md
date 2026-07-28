@@ -162,6 +162,9 @@ the backend, the ingestion worker, and the frontend.
 ```bash
 cp .env.docker.example .env.docker
 # Edit .env.docker: set JWT_SECRET_KEY and ENCRYPTION_KEY (commands are in the file).
+# Deploying rather than trying it locally? Set APP_DB_PASSWORD as well — it is
+# the least-privilege database role the app runs as, and the file ships a
+# placeholder. See docs/TENANT_ISOLATION.md.
 docker compose up --build
 # Frontend: http://localhost:3000   API: http://localhost:8000
 ```
